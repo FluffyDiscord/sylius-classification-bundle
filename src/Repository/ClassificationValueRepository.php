@@ -39,9 +39,10 @@ class ClassificationValueRepository extends EntityRepository implements Classifi
     public function findForPicker(string $classificationCode, string $search, array $excludedIds, int $limit): array
     {
         $queryBuilder = $this->createByClassificationCodeQueryBuilder($classificationCode)
+            ->distinct()
             ->leftJoin('value.translations', 'translation')
-            ->andWhere('value.code LIKE :search OR translation.name LIKE :search')
-            ->setParameter('search', '%' . $search . '%')
+            ->andWhere('LOWER(value.code) LIKE :search OR LOWER(translation.name) LIKE :search')
+            ->setParameter('search', '%' . mb_strtolower($search) . '%')
             ->addOrderBy('value.position', Order::Ascending->value)
             ->addOrderBy('value.code', Order::Ascending->value)
             ->setMaxResults($limit)

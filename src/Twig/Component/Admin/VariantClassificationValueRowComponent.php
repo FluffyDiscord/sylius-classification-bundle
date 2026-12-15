@@ -25,6 +25,7 @@ use Symfony\UX\LiveComponent\DefaultActionTrait;
 #[AsLiveComponent(
     name: 'sylius_classification:admin:variant_classification_row',
     template: '@SyliusClassification/admin/product_variant/variant_classification_row.html.twig',
+    route: 'sylius_admin_live_component',
 )]
 class VariantClassificationValueRowComponent
 {
@@ -130,21 +131,25 @@ class VariantClassificationValueRowComponent
             return;
         }
 
-        $existingAssignments = $this->assignmentRepository->findByVariantAndClassification($variant, $classification);
-        foreach ($existingAssignments as $assignment) {
+        $nextPosition = 0;
+        foreach ($this->assignmentRepository->findByVariantAndClassification($variant, $classification) as $assignment) {
             if ($assignment->getClassificationValue()?->getId() === $value->getId()) {
                 return;
             }
 
             if (! $classification->isMultiple()) {
                 $this->entityManager->remove($assignment);
+
+                continue;
             }
+
+            $nextPosition = max($nextPosition, $assignment->getPosition() + 1);
         }
 
         $assignment = $this->createAssignment();
         $assignment->setProductVariant($variant);
         $assignment->setClassificationValue($value);
-        $assignment->setPosition(count($existingAssignments));
+        $assignment->setPosition($nextPosition);
 
         $this->entityManager->persist($assignment);
         $this->entityManager->flush();

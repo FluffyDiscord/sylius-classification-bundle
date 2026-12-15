@@ -9,8 +9,33 @@ doctrine:
                 prefix: 'FluffyDiscord\SyliusClassificationBundle\Tests\Application\Entity'
                 alias: SyliusClassificationTestApplication
 
+framework:
+    router:
+        resource: '%kernel.project_dir%/../../../tests/Application/config/routes.yaml'
+        type: yaml
+
 sylius_product:
     resources:
         product_variant:
             classes:
                 model: FluffyDiscord\SyliusClassificationBundle\Tests\Application\Entity\ProductVariant
+
+sylius_grid:
+    grids:
+        sylius_admin_product:
+            filters:
+                classification:
+                    type: classification_value
+                    options:
+                        classification_code: test_color
+        sylius_admin_product_variant:
+            filters:
+                classification:
+                    type: classification_value
+                    options:
+                        classification_code: test_color
+                        root: product_variant
+
+when@test:
+    webpack_encore:
+        strict_mode: false

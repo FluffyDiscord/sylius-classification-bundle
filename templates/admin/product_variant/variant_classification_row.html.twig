@@ -7,13 +7,14 @@
             </span>
         </div>
 
-        <div class="mb-2 d-flex flex-wrap gap-1">
+        <div class="mb-2 d-flex flex-wrap gap-1" data-loading="addClass(opacity-50)">
             {% for value in this.values %}
                 <span class="badge bg-blue-lt d-inline-flex align-items-center gap-1">
                     {{ value.label }}
                     <button
                         type="button"
                         class="btn-close btn-close-sm"
+                        data-loading="addAttribute(disabled)"
                         data-action="live#action"
                         data-live-action-param="removeValue"
                         data-live-value-code-param="{{ value.code }}"
@@ -35,11 +36,12 @@
 
         {% set candidates = this.candidates %}
         {% if candidates is not empty %}
-            <div class="list-group mt-1">
+            <div class="list-group mt-1" data-loading="addClass(opacity-50)">
                 {% for candidate in candidates %}
                     <button
                         type="button"
                         class="list-group-item list-group-item-action"
+                        data-loading="addAttribute(disabled)"
                         data-action="live#action"
                         data-live-action-param="addValue"
                         data-live-value-id-param="{{ candidate.id }}"

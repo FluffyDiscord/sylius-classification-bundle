@@ -6,6 +6,7 @@ use FluffyDiscord\SyliusClassificationBundle\Doctrine\ORM\ClassificationValuesMa
 use FluffyDiscord\SyliusClassificationBundle\Form\Type\ClassificationTranslationType;
 use FluffyDiscord\SyliusClassificationBundle\Form\Type\ClassificationType;
 use FluffyDiscord\SyliusClassificationBundle\Form\Type\ClassificationValueAutocompleteType;
+use FluffyDiscord\SyliusClassificationBundle\Form\Type\ClassificationValueFilterType;
 use FluffyDiscord\SyliusClassificationBundle\Form\Type\ClassificationValueTranslationType;
 use FluffyDiscord\SyliusClassificationBundle\Form\Type\ClassificationValueType;
 use FluffyDiscord\SyliusClassificationBundle\Grid\ClassificationGrid;
@@ -115,6 +116,15 @@ return static function (Symfony\Component\DependencyInjection\Loader\Configurato
     $services
         ->set('sylius_classification.form.type.classification_value_autocomplete', ClassificationValueAutocompleteType::class)
         ->args([param('sylius_classification.model.classification_value.class')])
+        ->tag('form.type')
+    ;
+
+    $services
+        ->set('sylius_classification.form.type.classification_value_filter', ClassificationValueFilterType::class)
+        ->args([
+            service(ClassificationLabelResolverInterface::class),
+            param('sylius_classification.model.classification_value.class'),
+        ])
         ->tag('form.type')
     ;
 

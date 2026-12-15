@@ -1,2 +1,8 @@
+# @invariant the routes of a standard Sylius app (Sylius-Standard): the test application's own imports minus its
+# generic Symfony UX routes (ux_live_component, ux_autocomplete), which a Sylius app does not have
+sylius_test_application:
+    resource: '../../../vendor/sylius/test-application/config/routes/{framework,liip_imagine,security,sylius_admin,sylius_api,sylius_shop,web_profiler}.yaml'
+    type: glob
+
 sylius_classification:
     resource: "@SyliusClassificationBundle/config/routes.yaml"

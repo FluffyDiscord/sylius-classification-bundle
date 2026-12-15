@@ -59,7 +59,8 @@ src/
   Product/{ClassificationValueCodeDeriver,ClassificationValueCodeDeriverInterface,
            ClassificationLabelResolver,ClassificationLabelResolverInterface}.php
   Form/Type/{ClassificationType,ClassificationTranslationType,ClassificationValueType,
-             ClassificationValueTranslationType,ClassificationValueAutocompleteType}.php
+             ClassificationValueTranslationType,ClassificationValueAutocompleteType,
+             ClassificationValueFilterType}.php
   Twig/Component/Admin/{ClassificationFormComponent,ClassificationValueFormComponent,
                         VariantClassificationsComponent,VariantClassificationValueRowComponent}.php
   Grid/{ClassificationGrid,ClassificationValueGrid}.php
@@ -276,11 +277,15 @@ The form section cards carry `data-loading="addClass(opacity-50)"` and no hand-r
 
 The variant admin tab is **two nested Twig Live Components**, not a form extension. Sylius's variant `ResourceFormComponent` cannot own custom stateful actions, and a Tom Select inside a Live Component needs a shipped JS bridge (cross-webpack-entry controller registration does not share the Stimulus app) — so the tab persists its own changes immediately (edit-only: a variant must have an id to attach assignments) and searches values **server-side** via debounced live re-renders, needing zero plugin JavaScript.
 
+Both components declare `route: 'sylius_admin_live_component'`, like every Sylius admin Live Component. A standard Sylius app has no generic `ux_live_component` route, so without it the variant create and edit pages fail to render; the admin route also keeps the live actions behind the admin firewall.
+
+Busy state: the tab root and the row's chip and candidate lists dim with `data-loading="addClass(opacity-50)"`; the "Add type" select, the `×` buttons and the candidate buttons get `data-loading="addAttribute(disabled)"`, so no second mutation starts while one is in flight.
+
 ### 8.1 `VariantClassificationsComponent` (parent, `sylius_classification:admin:variant_classifications`)
 
 `DefaultActionTrait`. LiveProps: `variantId` (int, from `mount(ProductVariantInterface)`), `openTypeCodes` (writable list), `selectedTypeToAdd` (writable string). Reads state from the DB each render (no assignment state stored in props).
 
-- Top **"Add type"** `<select>`: a searchable Tom Select via `data-controller="symfony--ux-autocomplete--autocomplete"`, in a `data-live-ignore` wrapper so morphing does not wipe the widget. Selection is wired with `data-model="norender|selectedTypeToAdd"` + `data-action="change->live#action"` `data-live-action-param="addSelectedType"` — the `norender` model still syncs on change and the action fires despite `data-live-ignore` (verified in-browser), so no JS bridge is needed. `addSelectedType()` pushes the chosen code onto `openTypeCodes` and clears the prop. Lists `getAddableTypes()` (types not already shown); because the wrapper is ignored, an added type lingers in the widget until reload but re-selecting it is a guarded no-op.
+- Top **"Add type"** `<select>`: a native select, wired with `data-model="norender|selectedTypeToAdd"` + `data-action="change->live#action"` `data-live-action-param="addSelectedType"`. `addSelectedType()` pushes the chosen code onto `openTypeCodes` and clears the prop. Lists `getAddableTypes()` (types not already shown) and disappears once every type is shown. It is deliberately **not** a Tom Select in a `data-live-ignore` wrapper: live morphing can neither update nor remove an ignored element, so the added type stayed in the list and, when the last type was added, the ignored wrapper blocked the new row from rendering.
 - `getShownTypeCodes()` = types that have assignments **or** are open. Per shown type it renders the child row component with `variantId` + `classificationCode` + a stable `key`.
 - Edit-only: `isPersisted()` is false for a new (id-less) variant → renders the "save the variant first" note.
 
@@ -289,8 +294,8 @@ The variant admin tab is **two nested Twig Live Components**, not a form extensi
 `DefaultActionTrait`. LiveProps: `variantId` (int), `classificationCode` (string), `search` (writable **scalar** string). A per-row scalar `search` is deliberate — a `writable` array LiveProp rejects model writes to keys absent from the dehydrated prop (an empty array dehydrates as a JSON list, not an object), so a shared `searches[code]` array does **not** bind; a child component per row gives each its own scalar `search` that binds cleanly.
 
 - Value chips: each `getValues()` entry with a `×` button → `removeValue(valueCode)` (persist + flush).
-- Search: a text `<input data-model="debounce(300)|search">`. `getCandidates()` runs `ClassificationValueRepositoryInterface::findForPicker(code, search, excludedAssignedIds, 8)` only when `search` is non-empty (**no prefill** — options are fetched on demand, server-side), excluding already-assigned values.
-- Each candidate is a button → `addValue(valueId)`: loads the value by id, replaces the other assignments for a non-multiple axis, appends for a multiple one, persists + flushes, and clears `search`. Idempotent on a re-picked value.
+- Search: a text `<input data-model="debounce(300)|search">`. `getCandidates()` runs `ClassificationValueRepositoryInterface::findForPicker(code, search, excludedAssignedIds, 8)` only when `search` is non-empty (**no prefill** — options are fetched on demand, server-side), excluding already-assigned values. The match is case-insensitive on every platform (`LOWER(…) LIKE` on the code and the translated names) and `DISTINCT`, so a value with several matching translations takes one of the 8 slots.
+- Each candidate is a button → `addValue(valueId)`: loads the value by id, replaces the other assignments for a non-multiple axis (the new one takes position 0), appends for a multiple one at the highest remaining position + 1, persists + flushes, and clears `search`. Idempotent on a re-picked value.
 - Labels come from `ClassificationLabelResolverInterface` (never `getName()` in Twig — this component flushes, and `getTranslation()` would attach an empty translation, §5.3).
 
 Both components persist directly (their own `EntityManager` flush per action); nothing rides the variant form's Save button. `RenderableClassificationProvider` supplies the addable/shown type list (one query, memoized, `ResetInterface`).
@@ -344,7 +349,9 @@ State classes:
 
 ## 10. Grid filters
 
-`ProductClassificationFilter` — `#[AsFilter(type: 'classification_value', formType: HiddenType::class)]`.
+`ProductClassificationFilter` — `#[AsFilter(type: 'classification_value', formType: ClassificationValueFilterType::class)]`. The bundle prepends `sylius_grid.templates.filter.classification_value: '@SyliusAdmin/shared/grid/filter/select.html.twig'`, so an admin grid that uses the filter renders it; without a template for the type, Sylius admin fails the whole index page with "Missing template for filter type".
+
+`ClassificationValueFilterType` is a multiple `EntityType` (Tom Select through `autocomplete: true`) whose choice values are value codes, the format `apply()` reads from `criteria[<name>][]`. Its own `classification_code` form option (`form_options` in the grid definition) lists only that axis's values; without it the select lists every value, grouped by axis.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
@@ -390,9 +397,10 @@ Steps 1–4 give the taxonomy, admin CRUD and API with no entity changes.
 
 ## 13. Test application & tooling
 
-- `tests/Application` from `sylius/test-application ^2.2@alpha` with the plugin registered, routes imported, and a `ProductVariant` implementing `ClassificationValuesAwareInterface`.
+- `tests/Application` from `sylius/test-application ^2.2@alpha` with the plugin registered, a `ProductVariant` implementing `ClassificationValuesAwareInterface`, and the `classification_value` filter on the admin product and variant grids. Its `config.yaml` points `framework.router.resource` at `tests/Application/config/routes.yaml`, which imports the routes of a standard Sylius app plus the plugin's: the test application's own generic `ux_live_component` and `ux_autocomplete` routes stay out, because a Sylius-Standard app does not have them and they hid a missing admin `route:` on the variant tab components.
+- `AdminTest` renders every plugin admin page, the product and variant grids with the filter and the variant create and edit pages through the admin firewall, and drives the variant tab's live actions through `sylius_admin_live_component`. DAMA's PHPUnit extension rolls back each test's data.
 - DDEV project `sylius-classification-bundle`, `type: symfony`, php 8.4, PostgreSQL 18, docroot `tests/Application/public`, nodejs 24. All PHP/composer/console/Playwright commands run inside DDEV (G1, L1).
-- PHPUnit suites: `Unit` (no kernel), `Functional` (kernel + DB). CI migrates and runs both against PostgreSQL 16 and MySQL 8.4 service containers, with DoctrineBundle 2 and 3. The `SYLIUS_TEST_APP_*` variables in `.github/workflows/ci.yaml` load the plugin into the test application; PHPUnit boots through the test application's `config/bootstrap.php`.
+- PHPUnit suites: `Unit` (no kernel), `Functional` (kernel + DB). CI migrates and runs both against PostgreSQL 16 and MySQL 8.4 service containers, with DoctrineBundle 2 and 3. The `SYLIUS_TEST_APP_BUNDLES_PATH` and `SYLIUS_TEST_APP_CONFIGS_TO_IMPORT` variables in `.github/workflows/ci.yaml` load the plugin into the test application; PHPUnit boots through the test application's `config/bootstrap.php`.
 - PHPStan level `max` with `phpstan-symfony` + `phpstan-doctrine`; ECS via `sylius-labs/coding-standard` with no final-class rule (models must stay overridable; G19).
 - Playwright specs in `e2e/`, run inside DDEV, driving the real admin UI (G29): selectors via `data-testid`/`sylius_test_html_attribute` (G30), ≤ 3 s waits (G32), asserting no response ≥ 500 and no `pageerror` (L3).
 
@@ -428,7 +436,7 @@ Steps 1–4 give the taxonomy, admin CRUD and API with no entity changes.
 | Write to the `EntityManager` (or `flush()`) from a form event listener | Mutate the mapped collection in memory | `POST_SUBMIT` fires on every Live Component re-render, not just on save (LC4) |
 | Preset an unmapped choice field with `setData()` after building it | Pass the value as the field's `data` option in `PRE_SET_DATA` | Choices otherwise render unselected and are wiped on submit (LC5) |
 | Use `AddCodeFormSubscriber` (disables on `getCode() !== null`) for a write-once code field inside a Live Component | Add the `code` field in `PRE_SET_DATA`, `disabled` keyed on `getId() !== null` | The LC re-submits on every re-render, so a typed code disables its own field mid-create |
-| Render Tom Select / autocomplete widgets in a Live component without `data-live-ignore` | Wrap them | Morphing wipes the widget and double-initialises it (LC3) |
+| Render Tom Select / autocomplete widgets in a Live component without `data-live-ignore` | Use a native select in the variant tab | Morphing wipes an unwrapped widget (LC3), and it can neither update nor remove a wrapped one, so the picker goes stale and blocks the new row |
 | Ship a Live Component form with no busy state | `data-loading` on the trigger and the wrapper | Silent latency reads as a dead UI and invites double-submits (LC7) |
 | Load axes with `findBy()` + `getValues()->isEmpty()` per axis | One DQL query into a DTO, memoized with `ResetInterface` | N+1 on every form build and re-render; a memo without `reset()` breaks long-lived workers (G18) |
 | Publish hooks under `sylius_admin.<resource>.*` | `vars.all.hook_prefix: sylius_classification.admin.*` | The unscoped prefix collides with any host resource named `classification` |

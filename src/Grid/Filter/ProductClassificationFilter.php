@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace FluffyDiscord\SyliusClassificationBundle\Grid\Filter;
 
 use Doctrine\ORM\QueryBuilder;
+use FluffyDiscord\SyliusClassificationBundle\Form\Type\ClassificationValueFilterType;
 use Sylius\Bundle\GridBundle\Doctrine\ORM\DataSource;
 use Sylius\Component\Grid\Attribute\AsFilter;
 use Sylius\Component\Grid\Data\DataSourceInterface;
 use Sylius\Component\Grid\Filtering\FilterInterface;
-use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 
-#[AsFilter(type: 'classification_value', formType: HiddenType::class)]
+#[AsFilter(type: 'classification_value', formType: ClassificationValueFilterType::class)]
 readonly class ProductClassificationFilter implements FilterInterface
 {
     public function __construct(

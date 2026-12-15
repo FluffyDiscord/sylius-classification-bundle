@@ -3,6 +3,25 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project adheres to Semantic Versioning.
 
+## [1.3.2]
+
+- Fix the admin product variant create and edit pages failing with `Unable to generate a URL for the named
+  route "ux_live_component"` in a standard Sylius app: the variant tab Live Components now use the
+  `sylius_admin_live_component` route, which also keeps their actions behind the admin firewall.
+- Fix admin grids that use the `classification_value` filter failing with `Missing template for filter type
+  "classification_value"`: the filter now renders as a multiple select of values that submits value codes.
+  `form_options.classification_code` limits the list to one axis.
+- Fix the variant tab not showing the row of the last added classification type until a reload, and keeping
+  added types in the "Add type" list: the list is now a native select instead of a Tom Select in a
+  `data-live-ignore` wrapper, which live re-renders could neither update nor remove.
+- Fix the variant tab value search being case-sensitive on PostgreSQL, and returning fewer than 8 values when
+  a value has several matching translations.
+- Fix assignment positions in the variant tab: a replaced single-select value takes position 0, and a value
+  added after a removal no longer shares its position with another value.
+- Add a busy state to the variant tab: the lists dim, and the "Add type" select and the value buttons are
+  disabled while a request runs.
+- Change the `dev-master` branch alias from `1.0-dev` to `1.x-dev`.
+
 ## [1.3.1]
 
 - Fix `null value in column "id"` on PostgreSQL in apps that set `doctrine.orm.identity_generation_preferences`

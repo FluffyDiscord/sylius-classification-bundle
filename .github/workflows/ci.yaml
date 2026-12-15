@@ -36,7 +36,6 @@ jobs:
         env:
             SYLIUS_TEST_APP_BUNDLES_PATH: tests/Application/config/bundles.php
             SYLIUS_TEST_APP_CONFIGS_TO_IMPORT: '@SyliusClassificationBundle/tests/Application/config/config.yaml'
-            SYLIUS_TEST_APP_ROUTES_TO_IMPORT: '@SyliusClassificationBundle/tests/Application/config/routes.yaml'
             DATABASE_URL: >-
                 ${{ matrix.database == 'postgres'
                 && 'postgresql://postgres:postgres@127.0.0.1:5432/test?serverVersion=16&charset=utf8'

@@ -51,6 +51,13 @@ class SyliusClassificationExtension extends AbstractResourceExtension implements
                 ],
             ],
         ]);
+        $container->prependExtensionConfig('sylius_grid', [
+            'templates' => [
+                'filter' => [
+                    'classification_value' => '@SyliusAdmin/shared/grid/filter/select.html.twig',
+                ],
+            ],
+        ]);
         $this->prependApiPlatformMapping($container);
         $this->prependConfigurationFiles($container, 'sylius_twig_hooks', $this->getConfigDirectory() . '/twig_hooks');
     }

@@ -120,7 +120,13 @@ filters:
             classification_code: color          # required
             root: product                       # 'product' (default) or 'product_variant'
             enabled_variants_only: true          # default true
+        form_options:
+            classification_code: color          # optional: list only this axis's values
 ```
+
+In an admin grid the filter renders as a multiple select of values, which submits value codes
+(`criteria[color][]=color_red`). Without `form_options.classification_code` the select lists every value,
+grouped by axis.
 
 ## Configuration
 

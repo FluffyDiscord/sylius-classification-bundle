@@ -17,6 +17,7 @@ use Symfony\UX\LiveComponent\DefaultActionTrait;
 #[AsLiveComponent(
     name: 'sylius_classification:admin:variant_classifications',
     template: '@SyliusClassification/admin/product_variant/variant_classifications.html.twig',
+    route: 'sylius_admin_live_component',
 )]
 class VariantClassificationsComponent
 {
