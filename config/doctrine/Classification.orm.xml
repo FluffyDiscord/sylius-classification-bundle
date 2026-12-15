@@ -11,7 +11,7 @@
         </unique-constraints>
 
         <id name="id" column="id" type="integer">
-            <generator strategy="AUTO"/>
+            <generator strategy="IDENTITY"/>
         </id>
 
         <field name="code" column="code" type="sylius_classification_indexed_text" length="64"/>

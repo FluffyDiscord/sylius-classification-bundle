@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project adheres to Semantic Versioning.
 
+## [1.3.1]
+
+- Fix `null value in column "id"` on PostgreSQL in apps that set `doctrine.orm.identity_generation_preferences`
+  to `identity`: the entities now map their ids with the `IDENTITY` strategy instead of `AUTO`.
+- Change the PostgreSQL `id` columns from standalone sequences to identity columns; run
+  `bin/console doctrine:migrations:migrate` to apply `Version20261215140000`. Existing rows keep their ids and
+  new ids continue after the highest one. MySQL/MariaDB already use `AUTO_INCREMENT`, so the migration skips them.
+
 ## [1.3.0]
 
 - Require DBAL 4 and Sylius 2.3; sites on DBAL 3 (Sylius 2.2) stay on 1.2.x.

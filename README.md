@@ -165,7 +165,8 @@ autoconfiguration for third-party bundles, tag these services by hand (`sylius.i
 PostgreSQL and MySQL/MariaDB are both supported; the shipped migrations branch per platform. The `config`
 column is `JSONB` on PostgreSQL and `JSON` on MySQL. Strings are `TEXT` on PostgreSQL. MySQL can't put a unique
 index on `TEXT` without a prefix length, so there the indexed `code` and `locale` columns stay `VARCHAR` and the
-names are `LONGTEXT`. Assignment foreign keys use `NO ACTION` (not `RESTRICT`) so
+names are `LONGTEXT`. Ids are identity columns on PostgreSQL and `AUTO_INCREMENT` on MySQL, whatever
+`doctrine.orm.identity_generation_preferences` your app sets. Assignment foreign keys use `NO ACTION` (not `RESTRICT`) so
 that trying to delete an axis or value still assigned to a variant surfaces as Sylius's friendly "cannot delete"
 flash rather than a raw 500.
 
