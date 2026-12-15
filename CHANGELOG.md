@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project adheres to Semantic Versioning.
 
+## [1.3.0]
+
+- Require DBAL 4 and Sylius 2.3; sites on DBAL 3 (Sylius 2.2) stay on 1.2.x.
+- Allow DoctrineBundle 3 (`doctrine/doctrine-bundle` `^2.13 || ^3.0`).
+- Change string columns to `TEXT` on PostgreSQL (`code`, `locale`, `name`); run
+  `bin/console doctrine:migrations:migrate` to apply `Version20261215091909`.
+- Change the translation `name` columns to `LONGTEXT` on MySQL/MariaDB; the indexed `code` and
+  `locale` columns stay `VARCHAR`, because MySQL can't index `TEXT` without a prefix length.
+- Fix the MySQL/MariaDB schema drift on `sylius_classification_variant_value`: the migration renames
+  the index created for the `classification_id` foreign key to the name Doctrine expects.
+
 ## [1.2.0]
 
 ### Changed

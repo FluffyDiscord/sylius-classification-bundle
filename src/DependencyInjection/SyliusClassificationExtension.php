@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FluffyDiscord\SyliusClassificationBundle\DependencyInjection;
 
+use FluffyDiscord\SyliusClassificationBundle\Doctrine\DBAL\IndexedTextType;
 use Sylius\Bundle\CoreBundle\DependencyInjection\PrependDoctrineMigrationsTrait;
 use Sylius\Bundle\ResourceBundle\DependencyInjection\Extension\AbstractResourceExtension;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
@@ -43,6 +44,13 @@ class SyliusClassificationExtension extends AbstractResourceExtension implements
 
         $this->registerResources($this->getAlias(), 'doctrine/orm', $config['resources'], $container);
         $this->prependDoctrineMigrations($container);
+        $container->prependExtensionConfig('doctrine', [
+            'dbal' => [
+                'types' => [
+                    IndexedTextType::NAME => IndexedTextType::class,
+                ],
+            ],
+        ]);
         $this->prependApiPlatformMapping($container);
         $this->prependConfigurationFiles($container, 'sylius_twig_hooks', $this->getConfigDirectory() . '/twig_hooks');
     }

@@ -6,6 +6,7 @@ namespace FluffyDiscord\SyliusClassificationBundle\Tests\Functional;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\ORM\Tools\SchemaTool;
 use Doctrine\ORM\Tools\SchemaValidator;
 use FluffyDiscord\SyliusClassificationBundle\Grid\Filter\ClassificationValueExpressionBuilder;
 use FluffyDiscord\SyliusClassificationBundle\Grid\Filter\ProductClassificationFilter;
@@ -19,6 +20,14 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class ContainerAndMappingTest extends KernelTestCase
 {
+    private const array BUNDLE_TABLES = [
+        'sylius_classification',
+        'sylius_classification_translation',
+        'sylius_classification_value',
+        'sylius_classification_value_translation',
+        'sylius_classification_variant_value',
+    ];
+
     public function testPluginServicesAreWired(): void
     {
         self::bootKernel();
@@ -54,6 +63,26 @@ final class ContainerAndMappingTest extends KernelTestCase
         $errors = $validator->validateMapping();
 
         self::assertSame([], $errors, print_r($errors, true));
+    }
+
+    public function testMigratedSchemaMatchesMapping(): void
+    {
+        self::bootKernel();
+
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = self::getContainer()->get('doctrine.orm.entity_manager');
+        $connection = $entityManager->getConnection();
+        $schemaManager = $connection->createSchemaManager();
+        $comparator = $schemaManager->createComparator();
+        $allMetadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $mappedSchema = (new SchemaTool($entityManager))->getSchemaFromMetadata($allMetadata);
+
+        foreach (self::BUNDLE_TABLES as $tableName) {
+            $tableDiff = $comparator->compareTables($schemaManager->introspectTable($tableName), $mappedSchema->getTable($tableName));
+            $pendingSql = $connection->getDatabasePlatform()->getAlterTableSQL($tableDiff);
+
+            self::assertSame([], $pendingSql, $tableName);
+        }
     }
 
     public function testRuntimeInverseMappingIsInstalledOnAwareVariant(): void

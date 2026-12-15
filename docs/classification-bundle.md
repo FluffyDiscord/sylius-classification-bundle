@@ -23,7 +23,7 @@ Not covered by Sylius core: `ProductAttribute`/`Taxon` are product-level; `Produ
 | Directory | `~/PhpstormProjects/sylius-classification-bundle` |
 | Bundle class | `SyliusClassificationBundle` (extends Symfony `Bundle`, `getPath(): dirname(__DIR__)`). No `SyliusPluginTrait`: the `*Bundle` name lets Symfony's native discovery find `SyliusClassificationExtension` and register the `@SyliusClassification` Twig namespace; the trait's `/Plugin$/` convention would instead look for a non-existent `SyliusClassificationBundleExtension`. |
 | Extension alias | `sylius_classification` (explicit `getAlias()`, matching `sylius-sklik-sem-plugin`) |
-| `require` | `php >=8.4`; `sylius/sylius ^2.2`; `sylius/grid-bundle ^1.16`; `sylius/resource-bundle ^1.14`; `sylius/twig-hooks ^0.9 \|\| ^0.12 \|\| ^0.14`; `api-platform/metadata ^4.2 \|\| ^5.0`; `api-platform/state ^4.2 \|\| ^5.0`; `symfony/ux-autocomplete ^2.25 \|\| ^3.0`; `symfony/ux-live-component ^2.25 \|\| ^3.0`; `symfony/ux-twig-component ^2.25 \|\| ^3.0`; `symfony/form ^7.4`; `symfony/validator ^7.4`; `symfony/string ^7.4`; `doctrine/orm ^3.3`; `doctrine/dbal ^3.9 \|\| ^4.0`; `doctrine/doctrine-bundle ^2.13`; `doctrine/doctrine-migrations-bundle ^3.4` |
+| `require` | `php >=8.4`; `sylius/sylius ^2.3`; `sylius/grid-bundle ^1.16`; `sylius/resource-bundle ^1.14`; `sylius/twig-hooks ^0.9 \|\| ^0.12 \|\| ^0.14`; `api-platform/metadata ^4.2 \|\| ^5.0`; `api-platform/state ^4.2 \|\| ^5.0`; `symfony/ux-autocomplete ^2.25 \|\| ^3.0`; `symfony/ux-live-component ^2.25 \|\| ^3.0`; `symfony/ux-twig-component ^2.25 \|\| ^3.0`; `symfony/form ^7.4`; `symfony/validator ^7.4`; `symfony/string ^7.4`; `doctrine/orm ^3.3`; `doctrine/dbal ^4.0`; `doctrine/doctrine-bundle ^2.13 \|\| ^3.0`; `doctrine/doctrine-migrations-bundle ^3.4` |
 | `require-dev` | `sylius/test-application ^2.3@alpha`, `phpunit/phpunit ^11 \|\| ^12`, `phpstan/phpstan ^2.1`, `phpstan/phpstan-symfony ^2`, `phpstan/phpstan-doctrine ^2`, `phpstan/extension-installer ^1.4`, `sylius-labs/coding-standard ^4.4` |
 
 Grid floor origin: `Sylius\Component\Grid\Attribute\AsFilter` (§10) exists in `vendor/sylius/grid-bundle/src/Component/Attribute/AsFilter.php` at the installed v1.16.1; the attribute family arrives with the 1.15→1.16 restructuring, so `^1.16` is the lowest constraint that compiles.
@@ -68,7 +68,8 @@ src/
   State/{AssignClassificationValueProcessor,ClassificationUniqueCodeProcessor,
          VariantClassificationValuesProvider}.php
   Menu/AdminMenuListener.php
-  Migrations/Version20260901120000.php
+  Doctrine/DBAL/IndexedTextType.php
+  Migrations/{Version20260901120000,Version20261215091909}.php
 config/
   config.yaml  services.php  routes.yaml
   doctrine/{Classification,ClassificationTranslation,ClassificationValue,
@@ -92,7 +93,7 @@ Model classes carry **no** ORM or ApiResource attributes; mapping is XML in `con
 | Field | Type | Constraint | Notes |
 |---|---|---|---|
 | `id` | int | PK, identity | |
-| `code` | string(64) | NOT NULL, UNIQUE `uniq_sylius_classification_code` | resource identifier, write-once (§7.6, §9) |
+| `code` | indexed text, length 64 | NOT NULL, UNIQUE `uniq_sylius_classification_code` | resource identifier, write-once (§7.6, §9) |
 | `multiple` | bool | NOT NULL, default false | false ⇒ at most one value per variant |
 | `position` | int | NOT NULL, default 0 | axis ordering in grids and the variant form |
 | `config` | json | NULL, option `jsonb: true` | free-form host payload. PostgreSQL emits `JSONB`, MySQL ignores the option and emits `JSON` (`vendor/doctrine/dbal/src/Platforms/PostgreSQLPlatform.php:1392`; `MySQLPlatform` has no `jsonb` branch) |
@@ -106,7 +107,7 @@ Interface: `ClassificationInterface extends ResourceInterface, CodeAwareInterfac
 |---|---|---|
 | `id` | int | PK |
 | `classification` | ManyToOne → `ClassificationInterface` | NOT NULL, FK `ON DELETE CASCADE`, index |
-| `code` | string(96) | NOT NULL, UNIQUE `uniq_sylius_classification_value_code` |
+| `code` | indexed text, length 96 | NOT NULL, UNIQUE `uniq_sylius_classification_value_code` |
 | `position` | int | NOT NULL, default 0 — ordering of values **within** an axis. Written by the admin form (§7.6); read as the primary sort of the value grid (§7.3) and of the autocomplete query (§7.6) |
 | `config` | json | NULL, `jsonb: true` |
 
@@ -132,7 +133,7 @@ Mapping a `ManyToOne` to a Sylius model interface resolves through `DoctrineTarg
 
 ### 4.4 Translations
 
-`ClassificationTranslation` / `ClassificationValueTranslation`: `id`, `translatable_id` (NOT NULL, index), `locale` (NOT NULL), `name` string(255) NOT NULL; UNIQUE `(translatable_id, locale)`. Tables `sylius_classification_translation`, `sylius_classification_value_translation`. `name` NOT NULL matches Sylius core (`vendor/sylius/sylius/src/Sylius/Bundle/ProductBundle/Resources/config/doctrine/model/ProductTranslation.orm.xml:21`).
+`ClassificationTranslation` / `ClassificationValueTranslation`: `id`, `translatable_id` (NOT NULL, index), `locale` indexed text, length 255 (NOT NULL), `name` text NOT NULL; UNIQUE `(translatable_id, locale)`. The plugin maps `locale` itself, so Sylius's `ORMTranslatableListener` skips its default `string` mapping. Tables `sylius_classification_translation`, `sylius_classification_value_translation`. `name` NOT NULL matches Sylius core (`vendor/sylius/sylius/src/Sylius/Bundle/ProductBundle/Resources/config/doctrine/model/ProductTranslation.orm.xml:21`).
 
 ### 4.5 Host-side variant collection (optional, mapped by the plugin)
 
@@ -222,7 +223,9 @@ Reads the in-memory collection when the variant implements `ClassificationValues
 
 The plugin ships versioned migrations. `SyliusClassificationExtension` uses `PrependDoctrineMigrationsTrait` with namespace `FluffyDiscord\SyliusClassificationBundle\Migrations`, directory `@SyliusClassificationBundle/src/Migrations`, and `getNamespacesOfMigrationsExecutedBefore(): ['Sylius\Bundle\CoreBundle\Migrations']`.
 
-Version names follow Doctrine's standard `VersionYYYYMMDDHHMMSS`. `Version20260901120000` creates the five tables with all three `position` columns `NOT NULL DEFAULT 0`, and is platform-guarded (`$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform` → sequences + `JSONB`; MySQL branch → `AUTO_INCREMENT` + `JSON`). `down()` drops them in FK order.
+Version names follow Doctrine's standard `VersionYYYYMMDDHHMMSS`. `Version20260901120000` creates the five tables with all three `position` columns `NOT NULL DEFAULT 0`, and is platform-guarded (`$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform` → sequences + `JSONB`; MySQL branch → `AUTO_INCREMENT` + `JSON`). `down()` drops them in FK order. `Version20261215091909` turns every string column into `TEXT` on PostgreSQL; on MySQL it turns both `name` columns into `LONGTEXT` and renames the index MySQL created for the `classification_id` foreign key to the name Doctrine expects (`IDX_C72333942A86559F`).
+
+Indexed strings (`code`, `locale`) use the `sylius_classification_indexed_text` DBAL type (`IndexedTextType`, registered in `prepend()`): `TEXT` on PostgreSQL, `VARCHAR(length)` on MySQL/MariaDB, which can't put a unique index on `TEXT` without a prefix length. The `lengths` index option is no alternative: DBAL compares it on every platform, so PostgreSQL would recreate the index on every schema update. DBAL 3 compares column type objects on PostgreSQL, so the plugin requires DBAL 4. `ContainerAndMappingTest::testMigratedSchemaMatchesMapping` compares the migrated tables with the mapping on each CI database.
 
 Host install: `bin/console doctrine:migrations:migrate`.
 
@@ -387,7 +390,7 @@ Steps 1–4 give the taxonomy, admin CRUD and API with no entity changes.
 
 - `tests/Application` from `sylius/test-application ^2.2@alpha` with the plugin registered, routes imported, and a `ProductVariant` implementing `ClassificationValuesAwareInterface`.
 - DDEV project `sylius-classification-bundle`, `type: symfony`, php 8.4, PostgreSQL 18, docroot `tests/Application/public`, nodejs 24. All PHP/composer/console/Playwright commands run inside DDEV (G1, L1).
-- PHPUnit suites: `Unit` (no kernel), `Functional` (kernel + DB). CI runs both against PostgreSQL 18 and MySQL 8.4 service containers.
+- PHPUnit suites: `Unit` (no kernel), `Functional` (kernel + DB). CI migrates and runs both against PostgreSQL 16 and MySQL 8.4 service containers, with DoctrineBundle 2 and 3. The `SYLIUS_TEST_APP_*` variables in `.github/workflows/ci.yaml` load the plugin into the test application; PHPUnit boots through the test application's `config/bootstrap.php`.
 - PHPStan level `max` with `phpstan-symfony` + `phpstan-doctrine`; ECS via `sylius-labs/coding-standard` with no final-class rule (models must stay overridable; G19).
 - Playwright specs in `e2e/`, run inside DDEV, driving the real admin UI (G29): selectors via `data-testid`/`sylius_test_html_attribute` (G30), ≤ 3 s waits (G32), asserting no response ≥ 500 and no `pageerror` (L3).
 

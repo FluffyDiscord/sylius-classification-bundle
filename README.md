@@ -13,7 +13,7 @@ Ships admin CRUD, an admin API (API Platform), a product-variant assignment tab,
 migrations (PostgreSQL and MySQL/MariaDB). Every entity, repository, form and service is overridable the standard
 Sylius way.
 
-Requires PHP >= 8.4 and Sylius ^2.2.
+Requires PHP >= 8.4, Sylius ^2.3 and Doctrine DBAL 4. Sites on DBAL 3 (Sylius 2.2) stay on 1.2.x.
 
 ## Installation
 
@@ -162,8 +162,10 @@ autoconfiguration for third-party bundles, tag these services by hand (`sylius.i
 
 ## Database platforms
 
-PostgreSQL and MySQL/MariaDB are both supported; the shipped migration branches per platform. The `config`
-column is `JSONB` on PostgreSQL and `JSON` on MySQL. Assignment foreign keys use `NO ACTION` (not `RESTRICT`) so
+PostgreSQL and MySQL/MariaDB are both supported; the shipped migrations branch per platform. The `config`
+column is `JSONB` on PostgreSQL and `JSON` on MySQL. Strings are `TEXT` on PostgreSQL. MySQL can't put a unique
+index on `TEXT` without a prefix length, so there the indexed `code` and `locale` columns stay `VARCHAR` and the
+names are `LONGTEXT`. Assignment foreign keys use `NO ACTION` (not `RESTRICT`) so
 that trying to delete an axis or value still assigned to a variant surfaces as Sylius's friendly "cannot delete"
 flash rather than a raw 500.
 
@@ -175,7 +177,8 @@ The plugin carries a Sylius test application under `tests/Application` (from `sy
 # static analysis
 vendor/bin/phpstan analyse
 
-# unit + functional tests
+# unit + functional tests (need the SYLIUS_TEST_APP_* variables from .github/workflows/ci.yaml)
+vendor/bin/console doctrine:migrations:migrate --env=test
 vendor/bin/phpunit
 
 # browser tests (require the test app's admin assets built)

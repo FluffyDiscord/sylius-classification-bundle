@@ -18,7 +18,7 @@
             <generator strategy="AUTO"/>
         </id>
 
-        <field name="code" column="code" type="string" length="96"/>
+        <field name="code" column="code" type="sylius_classification_indexed_text" length="96"/>
         <field name="position" column="position" type="integer">
             <options>
                 <option name="default">0</option>
